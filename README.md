@@ -4,6 +4,40 @@ Discover hosts on an **authorized** network, audit the reachable Ubuntu hosts ag
 **CIS Benchmark** (via OpenSCAP), and produce a fleet compliance report with drift history:
 built as audit evidence for a GRC (Governance, Risk & Compliance) analyst.
 
+<!-- network-map:start -->
+## Network map
+
+A Python CLI runs on a Linux run host. It probes the configured scope with nmap, then connects to each Ubuntu target over SSH to run an OpenSCAP scan. Results go to a SQLite history file and an output folder on the run host.
+
+```mermaid
+flowchart LR
+  subgraph h_run_host["Linux run host where grc-run is installed"]
+    n_cli["grc-run CLI and nmap discovery"]
+    n_history[("history.db run history")]
+    n_runs[("grc-output/runs reports and raw evidence")]
+  end
+  subgraph h_targets["Ubuntu target hosts in the configured scope"]
+    n_target["SSH and OpenSCAP on each target"]
+  end
+  n_scap(["ComplianceAsCode SCAP content releases on GitHub"])
+  n_cli -->|"nmap discovery probes the scope"| n_target
+  n_cli -->|"SSH, runs oscap xccdf eval"| n_target
+  n_cli -->|"writes"| n_history
+  n_cli -->|"writes"| n_runs
+  n_target -->|"HTTPS download at setup"| n_scap
+  classDef process fill:#e8f1ff,stroke:#3567b5,color:#10233f
+  classDef job fill:#fff4dd,stroke:#b07a12,color:#3a2700
+  classDef client fill:#eefbea,stroke:#3b8a2e,color:#12300c
+  classDef store fill:#f3ecff,stroke:#6a46b0,color:#24133f
+  classDef external fill:#f4f4f4,stroke:#777,color:#222,stroke-dasharray: 4 3
+  class n_cli,n_target process
+  class n_history,n_runs store
+  class n_scap external
+```
+
+Boxes are processes in this repo, slanted boxes are scheduled or CI jobs, double boxes are clients, cylinders are data stores, and dashed rounded boxes are outside services. Each outer box is a host boundary. Every part cites a file and line in this repo, checked at commit `ea0e92a`.
+<!-- network-map:end -->
+
 The tool's job is **discovery + fleet orchestration + reporting**. It does *not*
 reimplement compliance checks: it wraps OpenSCAP so the verdicts stay authoritative and
 audit-defensible.
