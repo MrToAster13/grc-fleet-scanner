@@ -253,10 +253,16 @@ next to its score, with a callout in the executive summary. Treat low-confidence
 untrustworthy until the scan account's `sudo` access is fixed. Tune the threshold via
 `low_confidence_threshold` in config or `--low-confidence-threshold` on the CLI.
 
-> The configurable threshold only controls the **badge**. Below a separate **hard,
-> non-overridable floor (50%)** a scan is too incomplete to certify at all: the host is
-> recorded as `scan_error` ("assessment incomplete"), never `scanned`, regardless of the
-> threshold you set. A near-empty scan can never read as a clean host.
+One low-confidence host also keeps the fleet posture from reading `strong`. The headline then
+says how many selected checks returned no verdict, and the console prints the same count as
+`No verdict` under the pass rate. The exit code does not change: it reports whether anything
+was scanned and never rates the posture.
+
+> The configurable threshold controls the **badge**. Raising it above 90 also raises the bar
+> for a `strong` posture. Lowering it hides the badge but not the headline count. Below a
+> separate **hard, non-overridable floor (50%)** a scan is too incomplete to certify at all:
+> the host is recorded as `scan_error` ("assessment incomplete"), never `scanned`, regardless
+> of the threshold you set. A near-empty scan can never read as a clean host.
 **Always read the coverage-gaps count alongside the pass rate**, never the pass rate alone.
 
 **Where everything lands** under `output_dir/runs/<run_id>/`:

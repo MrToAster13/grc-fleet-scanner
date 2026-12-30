@@ -88,7 +88,7 @@ scan candidates, where a candidate is every host except `non_ubuntu`. The rules,
 | Nothing scanned, or no evaluable results | `no-data` (unchanged) |
 | Pass rate below 75% | `weak`, at any coverage |
 | Assessed share below **50%** | `incomplete` |
-| Pass rate 90% or more and assessed share **90%** or more | `strong` |
+| Pass rate 90% or more, assessed share **90%** or more, and no low-confidence host | `strong` |
 | Anything else that would have been `strong` or `moderate` | `moderate` |
 
 Why these numbers:
@@ -102,6 +102,15 @@ Why these numbers:
 - **90% for strong.** It matches the default `low_confidence_threshold` (90%), which already
   sets the bar for trusting a single host's score. A fleet earns "strong" on the same terms:
   at most one host in ten unassessed.
+- **A low-confidence host blocks strong.** The pass rate leaves out checks that never ran, so
+  a host with 50 passes and 50 `notchecked` results has a 100% pass rate. `strong` therefore
+  needs every scan to clear the same per-host rule that sets the LOW badge
+  (`ScanResult.is_low_confidence`), and one scan below it caps the fleet at `moderate`. A scan
+  below the 50% hard floor counts too, although its host ends `scan_error`: otherwise a host
+  with 49% of its checks run would leave a better posture than one with 50%. The headline of
+  any run with such a host ends with how many of its selected checks returned no verdict. The
+  console summary prints the same count under the pass rate, and the trend sentence names the
+  pass rate, not the posture, because the two can move in opposite directions.
 - **Weak stays weak.** Missing hosts can only hide more failures, so low coverage never
   softens a weak verdict into `incomplete`.
 
@@ -123,9 +132,11 @@ These values live as
 `MIN_COVERAGE_FOR_POSTURE` and `STRONG_COVERAGE_THRESHOLD` in `grc_auditor/posture.py`,
 next to the pass-rate cutoffs `WEAK_PASS_RATE` (75%) and `STRONG_PASS_RATE` (90%), and
 are not operator-tunable, for the same reason the per-host floor is not: a config knob
-would let a run be dressed up as clean. `posture.py` also owns the scan-candidate rule,
-the assessed share, and the zero-scanned predicate behind the report banner, the console
-warning and exit code `3`, so the report and the CLI read one set of fleet posture rules.
+would let a run be dressed up as clean. `low_confidence_threshold` can't do that either: a
+value above 90 makes `strong` harder to reach, and a value below 90 hides the badge and its
+callout but never brings `strong` back. `posture.py` also owns the scan-candidate rule, the
+assessed share, and the zero-scanned predicate behind the report banner, the console warning
+and exit code `3`, so the report and the CLI read one set of fleet posture rules.
 
 ## 5. Design principles
 
@@ -140,7 +151,8 @@ warning and exit code `3`, so the report and the CLI read one set of fleet postu
   the benchmark that produced a verdict) still flags a high score that only reflects the few
   checks that actually ran (typically a low-privilege scan) via the operator-tunable badge.
   The same rule applies one level up: the fleet posture can't read `strong` unless 90% of
-  scan candidates were assessed, and is `incomplete` below 50% (see section 4).
+  scan candidates were assessed and no host is low-confidence, and is `incomplete`
+  below 50% (see section 4).
 - **Authoritative check logic.** Compliance verdicts come from OpenSCAP, not hand-rolled
   checks, to keep evidence defensible.
 - **Evidence is sealed at rest; the scanner on the target is trusted.** Each run writes a
