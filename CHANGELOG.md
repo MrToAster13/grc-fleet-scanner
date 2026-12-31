@@ -13,7 +13,8 @@ latest tag go under **Unreleased**.
   no verdict. A scan below the 50% floor (`scan_error`) counts the same way. On such a run the
   trend sentence says "Pass rate", not "Posture", since the rate can rise while the posture
   falls. Lowering `low_confidence_threshold` hides the LOW badge but does not bring `strong`
-  back. A run with no low-confidence host reads as before (ELI-1656).
+  back. With no low-confidence host in the run or its baseline, it reads as before (ELI-1656).
+- The trend sentence also says "Pass rate" when the baseline had a low-confidence host (ELI-1656).
 - **`grc-target-setup` installs CIS content on Ubuntu 20.04.** It always took the latest
   ComplianceAsCode release, and releases after v0.1.77 have no 20.04 datastream, so it stopped
   with "release has no ssg-ubuntu2004-ds.xml". On 20.04 it now installs v0.1.77, checked

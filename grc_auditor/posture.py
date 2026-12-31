@@ -193,8 +193,8 @@ def fleet_posture(
         if unanswered:
             return Posture(
                 "moderate",
-                "Checks that ran score well, but posture is capped at moderate "
-                "until the rest return a verdict." + no_verdict)
+                "Scanned hosts score well, but missing checks cap the posture "
+                "at moderate." + no_verdict)
         return Posture(
             "strong",
             "Fleet compliance is strong, with only isolated gaps to close.")

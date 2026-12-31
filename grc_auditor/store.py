@@ -288,7 +288,8 @@ class Store:
                 credential_group=hr["credential_group"],
                 status=HostStatus(hr["status"]), detail=hr["detail"],
             )
-            if hr["status"] == HostStatus.SCANNED.value:
+            # A scan below the 50% floor ends scan_error with its counts stored.
+            if hr["status"] == HostStatus.SCANNED.value or hr["passed"] is not None:
                 findings = self._conn.execute(
                     "SELECT rule_id, result, severity, title FROM findings "
                     "WHERE host_id = ?", (hr["id"],)

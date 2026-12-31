@@ -139,6 +139,24 @@ def test_store_creates_output_layout(tmp_path):
         store.close()
 
 
+def test_a_scan_error_host_keeps_its_scan_counts(tmp_path):
+    # A scan below the 50% floor ends scan_error with its counts stored. The
+    # next run's trend sentence needs them back.
+    store = Store(str(tmp_path))
+    try:
+        host = fabricate_scanned_host()
+        host.status = HostStatus.SCAN_ERROR
+        host.scan.not_checked = 900
+        store.save_run(_make_run("20260627T000000Z", "t", [host]))
+        run = store.load_run("20260627T000000Z")
+        assert run.hosts[0].status is HostStatus.SCAN_ERROR
+        assert run.hosts[0].scan.not_checked == 900
+        assert run.scanned_hosts() == []       # still not a scanned host
+        assert run.fleet_pass_rate() is None
+    finally:
+        store.close()
+
+
 def test_not_checked_and_other_round_trip(tmp_path):
     # The coverage counts that feed assessment_confidence must survive persistence,
     # otherwise a low-confidence scan would look clean after a reload.
