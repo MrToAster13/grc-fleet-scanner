@@ -63,7 +63,7 @@ Scanned hosts as a percentage of scan candidates, or none when a run has no scan
 _Avoid_: Coverage (the coverage sentence divides by every discovered host), scan rate
 
 **Posture**:
-The run's overall rating (no-data, weak, incomplete, moderate or strong) from its fleet pass rate and assessed share, with a headline that explains it.
+The run's overall rating (no-data, weak, incomplete, moderate or strong) from its fleet pass rate, its assessed share and whether any host is low-confidence, with a headline that explains it.
 _Avoid_: Compliance status, grade
 
 **Zero-scanned run**:

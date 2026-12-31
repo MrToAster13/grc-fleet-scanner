@@ -586,6 +586,67 @@ def test_write_reports_honors_threshold(tmp_path):
         store.close()
 
 
+def test_half_run_scan_reads_the_same_in_html_and_json(tmp_path):
+    # ELI-1656: a 100% pass rate over half the selected checks must not read
+    # strong anywhere, even when the operator turned the LOW badge off.
+    host = _scanned_host("192.0.2.21", 50, 0, 100.0)
+    host.scan.not_checked = 50
+    run = _run("20260627T000000Z", "2026-06-27T00:00:00+00:00", [host])
+    said = "50 of 100 selected checks on 1 host returned no verdict."
+    store = Store(str(tmp_path))
+    try:
+        store.save_run(run)
+        run_dir = os.path.join(str(tmp_path), "runs", run.run_id)
+        for threshold in (90.0, 10.0):
+            paths = write_reports(run, store, run_dir,
+                                  low_confidence_threshold=threshold)
+            html = open(paths["html"], encoding="utf-8").read()
+            assert '<div class="card exec moderate">' in html
+            assert '<strong class="warn">MODERATE</strong>' in html
+            assert said in html
+            es = json.loads(open(paths["json"], encoding="utf-8").read())[
+                "executive_summary"]
+            assert es["posture"] == "moderate"
+            assert said in es["headline"]
+    finally:
+        store.close()
+
+
+def test_trend_names_the_pass_rate_when_checks_are_missing():
+    # The rate rose 92 -> 100 because half the checks stopped running, and the
+    # posture fell to moderate. "Posture improved" would contradict it.
+    drift = Drift(prev_run_id="p", prev_pass_rate=92.0, curr_pass_rate=100.0,
+                  per_host=[])
+    half = _scanned_host("192.0.2.21", 50, 0, 100.0)
+    half.scan.not_checked = 50
+    es = executive_summary(_run("r", "t", [half]), drift, top=[], sev=_EMPTY_SEV)
+    assert es["posture"] == "moderate"
+    assert es["trend"] == "Pass rate improved 8.0 points versus the prior run."
+    # A run with no missing checks keeps the sentence it had.
+    full = _run("r", "t", [_scanned_host("192.0.2.21", 100, 0, 100.0)])
+    assert executive_summary(full, drift, top=[], sev=_EMPTY_SEV)["trend"] == (
+        "Posture improved 8.0 points versus the prior run.")
+
+
+def test_a_host_flagged_low_never_sits_under_a_strong_headline(tmp_path):
+    # 95% confidence is LOW under a 97% threshold. The callout says not to trust
+    # the score, so the posture beside it must not say strong.
+    host = _scanned_host("192.0.2.21", 95, 0, 100.0)
+    host.scan.not_checked = 5
+    run = _run("20260627T000000Z", "2026-06-27T00:00:00+00:00", [host])
+    store = Store(str(tmp_path))
+    try:
+        store.save_run(run)
+        run_dir = os.path.join(str(tmp_path), "runs", run.run_id)
+        paths = write_reports(run, store, run_dir, low_confidence_threshold=97.0)
+        es = json.loads(open(paths["json"], encoding="utf-8").read())[
+            "executive_summary"]
+    finally:
+        store.close()
+    assert es["low_confidence_count"] == 1
+    assert es["posture"] == "moderate"
+
+
 def test_report_html_escapes_malicious_host_strings(tmp_path):
     # A hostile target controls its hostname (reverse DNS) and the os-release /
     # oscap strings that become host.detail. With autoescape forced on, those

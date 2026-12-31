@@ -10,6 +10,7 @@ tests need no SSH, nmap, oscap, or store.
 from __future__ import annotations
 
 from grc_auditor import posture
+from grc_auditor.assess import scan_verdict
 from grc_auditor.models import HostRecord, HostStatus, RunRecord, ScanResult
 
 from conftest import fabricate_scanned_host
@@ -238,3 +239,95 @@ def test_dry_run_marker_does_not_change_the_posture():
     # only silences the zero-scanned alarm, not the posture.
     dry = _run([HostRecord(ip="10.0.2.1", status=HostStatus.DISCOVERED)], dry_run=True)
     assert posture.fleet_posture(dry) == posture.Posture("no-data", NOTHING_SCANNED)
+
+
+# --- checks that returned no verdict (ELI-1656) ----------------------------- #
+
+def _partial(ip="10.0.1.1", passed=50, failed=0, error=0, not_checked=50):
+    """A scanned host whose profile selected checks that never returned a verdict."""
+    host = _scanned(ip, passed, failed)
+    host.scan.error = error
+    host.scan.not_checked = not_checked
+    host.scan.other = 20          # not selected by the profile, so never counted
+    return host
+
+
+def test_half_run_scan_is_capped_at_moderate_and_says_how_many_checks_are_missing():
+    # 50 checks pass and 50 never ran: the pass rate is 100.0%, but half of the
+    # benchmark is unknown.
+    run = _run([_partial()])
+    assert run.fleet_pass_rate() == 100.0
+    assert posture.fleet_posture(run) == posture.Posture(
+        "moderate",
+        "Checks that ran score well, but posture is capped at moderate until "
+        "the rest return a verdict. 50 of 100 selected checks on 1 host "
+        "returned no verdict.")
+
+
+def test_one_half_run_host_caps_an_otherwise_clean_fleet():
+    hosts = [_scanned("10.0.2.%d" % i) for i in range(19)] + [_partial()]
+    p = posture.fleet_posture(_run(hosts))
+    assert p.level == "moderate"
+    assert "50 of 100 selected checks on 1 host" in p.headline
+
+
+def test_a_scan_below_the_hard_floor_caps_the_fleet_like_one_just_above_it():
+    # 49 of 100 checks ran: scan_verdict files the host as scan_error, and it
+    # must not give a better posture than the 50 of 100 host above.
+    worse = _partial(passed=49, not_checked=51)
+    worse.status = scan_verdict(worse.scan).status
+    assert worse.status is HostStatus.SCAN_ERROR
+    p = posture.fleet_posture(_run([_scanned("10.0.2.%d" % i) for i in range(19)]
+                                   + [worse]))
+    assert p.level == "moderate"
+    assert "51 of 100 selected checks on 1 host returned no verdict." in p.headline
+    alone = posture.fleet_posture(_run([worse]))
+    assert alone == posture.Posture(
+        "no-data",
+        NOTHING_SCANNED + " 51 of 100 selected checks on 1 host returned no verdict.")
+
+
+def test_missing_checks_are_summed_over_low_confidence_hosts_only():
+    # Errored checks owed a verdict too, so they count with the unchecked ones.
+    # The third host is at 95.0% confidence, above the bar, so its 5 are left out.
+    hosts = [_partial("10.0.1.1"),
+             _partial("10.0.1.2", passed=95, error=5, not_checked=20),
+             _partial("10.0.1.3", passed=95, not_checked=5)]
+    p = posture.fleet_posture(_run(hosts))
+    assert p.level == "moderate"
+    assert "75 of 220 selected checks on 2 hosts returned no verdict." in p.headline
+
+
+def test_every_other_level_also_says_how_many_checks_are_missing():
+    said = " 50 of 100 selected checks on 1 host returned no verdict."
+    gaps = [HostRecord(ip="10.0.2.%d" % i, status=HostStatus.NO_CREDENTIALS)
+            for i in range(9)]
+    weak = posture.fleet_posture(_run([_partial(passed=30, failed=20)]))
+    assert weak == posture.Posture("weak", WEAK + said)
+    moderate = posture.fleet_posture(_run([_partial(passed=40, failed=10)]))
+    assert moderate == posture.Posture("moderate", MODERATE + said)
+    no_data = _partial(passed=0)
+    no_data.scan.not_applicable = 50
+    assert posture.fleet_posture(_run([no_data])) == posture.Posture(
+        "no-data", NOTHING_EVALUABLE + said)
+    incomplete = posture.fleet_posture(_run([_partial()] + gaps))
+    assert (incomplete.level, incomplete.headline.endswith(said)) == ("incomplete", True)
+    capped = posture.fleet_posture(_run([_partial()] + gaps[:1]))
+    assert (capped.level, capped.headline.endswith(said)) == ("moderate", True)
+
+
+def test_scan_at_the_confidence_bar_reads_exactly_as_before():
+    # 90.0% confidence is not low, so nothing about the posture changes.
+    at_bar = posture.fleet_posture(_run([_partial(passed=90, not_checked=10)]))
+    assert at_bar == posture.Posture("strong", STRONG)
+    below = posture.fleet_posture(_run([_partial(passed=899, not_checked=101)]))
+    assert below.level == "moderate"
+
+
+def test_operator_threshold_can_tighten_the_posture_but_not_loosen_it():
+    half = _run([_partial()])
+    assert posture.fleet_posture(half, 10.0) == posture.fleet_posture(half)
+    # 95.0% confidence is flagged LOW under a stricter bar, so it can't read strong.
+    nearly = _run([_partial(passed=95, not_checked=5)])
+    assert posture.fleet_posture(nearly).level == "strong"
+    assert posture.fleet_posture(nearly, 97.0).level == "moderate"

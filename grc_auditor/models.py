@@ -22,7 +22,8 @@ DEFAULT_LOW_CONFIDENCE_THRESHOLD = 90.0
 
 # A hard, NON-overridable floor. If less than this % of the benchmark produced a
 # definitive verdict, the scan is too incomplete to certify as SCANNED, no matter
-# how the operator tunes low_confidence_threshold (which only controls the badge).
+# how the operator tunes low_confidence_threshold (which controls the badge, and can
+# only make a strong posture harder to reach).
 # This is the structural backstop against a near-empty scan reading as a clean
 # host; see assess.scan_verdict.
 HARD_CONFIDENCE_FLOOR = 50.0

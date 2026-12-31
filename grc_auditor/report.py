@@ -32,7 +32,7 @@ except ImportError as exc:  # pragma: no cover - dependency guard
 from .history import RunHistory, current_point
 from .logging_setup import get_logger
 from .models import DEFAULT_LOW_CONFIDENCE_THRESHOLD, HostStatus, RunRecord
-from .posture import fleet_posture, zero_scanned
+from .posture import fleet_posture, unanswered_checks, zero_scanned
 from .store import Store
 
 log = get_logger()
@@ -392,13 +392,17 @@ def executive_summary(run: RunRecord, drift: Drift, top: list, sev: dict,
     gaps = run.coverage_gaps()
     total = len(run.hosts)
     rate = run.fleet_pass_rate()
-    posture = fleet_posture(run)
+    posture = fleet_posture(run, low_confidence_threshold)
 
     # Trend sentence. fleet_delta is None both when there is genuinely no prior
     # run AND when a delta can't be computed because this run (or the prior one)
     # produced no pass rate -- so distinguish them rather than always claiming
     # "first recorded run", which would misstate the audit history.
     delta = drift.fleet_delta
+    # The delta compares pass rates. When checks are missing the rate can rise
+    # while the posture falls, so the sentence names the rate.
+    measure = ("Pass rate" if unanswered_checks(run, low_confidence_threshold)
+               else "Posture")
     if delta is None:
         if drift.prev_run_id is None and drift.scope_changed:
             trend = ("No comparable prior run: an earlier run exists but "
@@ -413,11 +417,11 @@ def executive_summary(run: RunRecord, drift: Drift, top: list, sev: dict,
             trend = ("The prior run produced no pass rate, so there is nothing "
                      "to compare against.")
     elif delta > 0:
-        trend = "Posture improved %.1f points versus the prior run." % delta
+        trend = "%s improved %.1f points versus the prior run." % (measure, delta)
     elif delta < 0:
-        trend = "Posture regressed %.1f points versus the prior run." % abs(delta)
+        trend = "%s regressed %.1f points versus the prior run." % (measure, abs(delta))
     else:
-        trend = "Posture is unchanged versus the prior run."
+        trend = "%s is unchanged versus the prior run." % measure
 
     # Coverage sentence.
     if total:

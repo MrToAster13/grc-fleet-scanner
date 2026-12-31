@@ -4,6 +4,8 @@ Owns, for one run:
   * scan_candidates  - the hosts in scope for scanning (all but NON_UBUNTU)
   * assessed_share   - percent of scan candidates that reached SCANNED
   * zero_scanned     - whether the run should be flagged as having scanned nothing
+  * unanswered_checks - how many selected checks returned no verdict on
+                        low-confidence hosts
   * fleet_posture    - the posture ladder (no-data, weak, incomplete, strong,
                        moderate) and its headline sentence
 
@@ -16,11 +18,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
-from .models import HostRecord, HostStatus, RunRecord
+from .models import (
+    DEFAULT_LOW_CONFIDENCE_THRESHOLD, HostRecord, HostStatus, RunRecord,
+)
 
 # Pass-rate cutoffs for the ladder. A fleet pass rate below WEAK_PASS_RATE is
 # weak at any coverage; STRONG_PASS_RATE or above can read strong when the
-# coverage gate below also allows it.
+# coverage gate below also allows it and no host is low-confidence.
 WEAK_PASS_RATE = 75.0
 STRONG_PASS_RATE = 90.0
 
@@ -98,14 +102,41 @@ def zero_scanned(run: RunRecord) -> bool:
     return bool(scan_candidates(run))
 
 
-def fleet_posture(run: RunRecord) -> Posture:
+def unanswered_checks(
+    run: RunRecord, low_confidence_threshold: float = DEFAULT_LOW_CONFIDENCE_THRESHOLD
+) -> Optional[str]:
+    """How many selected checks returned no verdict on low-confidence hosts,
+    as "50 of 100 selected checks on 1 host", or None when no host is
+    low-confidence.
+
+    ``ScanResult.is_low_confidence`` decides which hosts count, including a
+    host whose scan fell below HARD_CONFIDENCE_FLOOR and ended ``scan_error``:
+    a worse scan must not give a better posture. The operator's threshold can
+    raise the bar above the default but never lower it: turning the LOW badge
+    off must not turn a half-run scan into a strong fleet.
+    """
+    bar = max(low_confidence_threshold, DEFAULT_LOW_CONFIDENCE_THRESHOLD)
+    low = [h.scan for h in run.hosts if h.scan and h.scan.is_low_confidence(bar)]
+    if not low:
+        return None
+    return "%d of %d selected checks on %d host%s" % (
+        sum(s.undetermined for s in low),
+        sum(s.total_outcomes - s.other for s in low),
+        len(low), "" if len(low) == 1 else "s")
+
+
+def fleet_posture(
+    run: RunRecord, low_confidence_threshold: float = DEFAULT_LOW_CONFIDENCE_THRESHOLD
+) -> Posture:
     """Rate the fleet: the posture ladder over pass rate and assessed share.
 
     In order: nothing scanned or nothing evaluable is ``no-data``; a pass rate
     below WEAK_PASS_RATE is ``weak`` at any coverage; an assessed share below
     MIN_COVERAGE_FOR_POSTURE is ``incomplete``; a pass rate of at least
     STRONG_PASS_RATE with a share of at least STRONG_COVERAGE_THRESHOLD is
-    ``strong``; anything else is ``moderate``.
+    ``strong``, unless a host is low-confidence; anything else is
+    ``moderate``. Every headline for a run with a low-confidence host ends with
+    the unanswered_checks count.
     """
     scanned = run.scanned_hosts()
     rate = run.fleet_pass_rate()
@@ -123,21 +154,27 @@ def fleet_posture(run: RunRecord) -> Posture:
         )
     else:
         candidate_detail = ""
+    # The pass rate leaves out checks that never ran, so the headline has to
+    # say how many there were.
+    unanswered = unanswered_checks(run, low_confidence_threshold)
+    no_verdict = " %s returned no verdict." % unanswered if unanswered else ""
 
     if not scanned:
         return Posture(
             "no-data",
             "No hosts were successfully scanned this run; compliance posture "
-            "cannot be assessed. Resolve the coverage gaps below.",
+            "cannot be assessed. Resolve the coverage gaps below." + no_verdict,
         )
     if rate is None:
         return Posture(
-            "no-data", "Hosts were scanned but produced no evaluable results.")
+            "no-data",
+            "Hosts were scanned but produced no evaluable results." + no_verdict)
     if rate < WEAK_PASS_RATE:
         # Weak is already a non-clean verdict; low coverage can only make the
         # real picture worse, so it does not soften it.
         return Posture(
-            "weak", "Fleet compliance is weak; broad remediation is required.")
+            "weak",
+            "Fleet compliance is weak; broad remediation is required." + no_verdict)
     if share is not None and share < MIN_COVERAGE_FOR_POSTURE:
         # The scanned-host pass rate says nothing reliable about a fleet that
         # was mostly never reached. Mirrors HARD_CONFIDENCE_FLOOR per host.
@@ -145,13 +182,19 @@ def fleet_posture(run: RunRecord) -> Posture:
             "incomplete",
             "Only %.1f%% of scan candidates were assessed%s, too little of "
             "the fleet to rate its compliance. Close the coverage gaps below "
-            "before relying on the pass rate." % (share, candidate_detail),
+            "before relying on the pass rate." % (share, candidate_detail)
+            + no_verdict,
         )
     if rate >= STRONG_PASS_RATE and share >= STRONG_COVERAGE_THRESHOLD:
         # share can't be None here: scanned is non-empty (the `not scanned`
         # branch above already handled the empty case), and every SCANNED
         # host is by definition not NON_UBUNTU, so the candidate set that
         # assessed_share divides by is non-empty too.
+        if unanswered:
+            return Posture(
+                "moderate",
+                "Checks that ran score well, but posture is capped at moderate "
+                "until the rest return a verdict." + no_verdict)
         return Posture(
             "strong",
             "Fleet compliance is strong, with only isolated gaps to close.")
@@ -161,8 +204,8 @@ def fleet_posture(run: RunRecord) -> Posture:
             "moderate",
             "Assessed hosts score well, but only %.1f%% of scan candidates "
             "were assessed%s; posture is capped at moderate until coverage "
-            "gaps are closed." % (share, candidate_detail),
+            "gaps are closed." % (share, candidate_detail) + no_verdict,
         )
     return Posture(
         "moderate",
-        "Fleet compliance is moderate; several controls need attention.")
+        "Fleet compliance is moderate; several controls need attention." + no_verdict)

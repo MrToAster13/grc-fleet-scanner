@@ -182,6 +182,34 @@ def test_print_summary_is_quiet_when_hosts_scanned(capsys):
     assert "ZERO HOSTS SCANNED" not in out
 
 
+def test_print_summary_says_how_many_checks_returned_no_verdict(capsys):
+    # ELI-1656: the console must not print a bare 100.0% for a half-run scan.
+    host = fabricate_scanned_host(ip="192.0.2.11")
+    host.scan.passed, host.scan.failed, host.scan.not_applicable = 50, 0, 0
+    host.scan.not_checked = 50
+    run = _run([host])
+    _print_summary(run, {"html": "r.html", "json": "r.json"})
+    out = capsys.readouterr().out.splitlines()
+    rate = out.index("  Fleet pass rate  : 100.0%")
+    assert out[rate + 1] == (
+        "  No verdict       : 50 of 100 selected checks on 1 host")
+    assert _exit_code_for_run(run) == 0       # the exit code never rates posture
+
+
+def test_print_summary_is_unchanged_for_a_fully_assessed_run(capsys):
+    _print_summary(_run([fabricate_scanned_host(ip="192.0.2.11")]),
+                   {"html": "r.html", "json": "r.json"})
+    assert capsys.readouterr().out == (
+        "\n"
+        "Run 20260627T000000Z complete.\n"
+        "  Hosts discovered : 1\n"
+        "  Scanned          : 1\n"
+        "  Coverage gaps    : 0\n"
+        "  Fleet pass rate  : 90.0%\n"
+        "  Report           : r.html\n"
+        "  JSON / CSV       : r.json\n")
+
+
 def test_exit_code_and_summary_read_the_dry_run_marker_on_the_run(capsys):
     # The helpers take no separate dry_run flag: posture.zero_scanned reads
     # run.dry_run, which cmd_run sets when it builds the RunRecord.
@@ -272,6 +300,42 @@ def test_cmd_run_real_run_that_scans_nothing_alarms_on_all_three_surfaces(
     assert len(run_dirs) == 1
     html = (run_dirs[0] / "report.html").read_text(encoding="utf-8")
     assert 'class="zero-scanned-banner"' in html
+
+
+def test_cmd_run_console_and_report_use_the_same_confidence_threshold(
+    tmp_path, monkeypatch, capsys,
+):
+    """End to end through cmd_run: a host at 95% confidence is LOW under the
+    operator's 97% threshold, so the console line and the report agree."""
+    cfg_path = tmp_path / "config.yaml"
+    _scaffold_config(str(cfg_path))
+    doc = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
+    doc["scope"]["cidrs"] = ["192.0.2.0/29"]
+    doc["output_dir"] = str(tmp_path / "out")
+    cfg_path.write_text(yaml.safe_dump(doc), encoding="utf-8")
+
+    def fake_assess(host, cfg, run_id, artifacts_root):
+        scanned = fabricate_scanned_host(ip=host.ip)
+        host.status, host.scan = scanned.status, scanned.scan
+        host.scan.passed, host.scan.failed, host.scan.not_applicable = 95, 0, 0
+        host.scan.not_checked = 5
+        return host
+
+    monkeypatch.setattr(discovery, "discover", lambda scope, want_os=False: [
+        HostRecord(ip="192.0.2.2", status=HostStatus.DISCOVERED)])
+    monkeypatch.setattr(cli_mod.classify_mod, "classify", lambda hosts, cfg: None)
+    monkeypatch.setattr(cli_mod, "assess_host", fake_assess)
+
+    rc = cmd_run(SimpleNamespace(
+        config=str(cfg_path), cidr=None, exclude=None, output=None, cis_level=None,
+        concurrency=None, low_confidence_threshold=97.0, os_detect=False,
+        dry_run=False, verbose=False,
+    ))
+    said = "5 of 100 selected checks on 1 host"
+    assert rc == 0
+    assert said in capsys.readouterr().out
+    run_dir, = (tmp_path / "out" / "runs").iterdir()
+    assert said in (run_dir / "report.html").read_text(encoding="utf-8")
 
 
 def test_exit_code_and_summary_helpers_take_no_dry_run_argument():

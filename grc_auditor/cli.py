@@ -25,8 +25,8 @@ from .config import (
     load_config, read_output_dir,
 )
 from .logging_setup import setup_logging
-from .models import HostStatus, RunRecord
-from .posture import zero_scanned
+from .models import DEFAULT_LOW_CONFIDENCE_THRESHOLD, HostStatus, RunRecord
+from .posture import unanswered_checks, zero_scanned
 from .report import write_reports
 from .store import Store
 
@@ -271,7 +271,7 @@ def cmd_run(args) -> int:
     finally:
         store.close()
 
-    _print_summary(run, paths)
+    _print_summary(run, paths, cfg.low_confidence_threshold)
     return _exit_code_for_run(run)
 
 
@@ -291,7 +291,10 @@ def _exit_code_for_run(run: RunRecord) -> int:
     return EXIT_ZERO_SCANNED if zero_scanned(run) else 0
 
 
-def _print_summary(run: RunRecord, paths: dict) -> None:
+def _print_summary(
+    run: RunRecord, paths: dict,
+    low_confidence_threshold: float = DEFAULT_LOW_CONFIDENCE_THRESHOLD,
+) -> None:
     counts = run.counts_by_status()
     pr = run.fleet_pass_rate()
     pr_str = f"{pr}%" if pr is not None else "n/a"
@@ -301,6 +304,9 @@ def _print_summary(run: RunRecord, paths: dict) -> None:
     print(f"  Scanned          : {counts.get('scanned', 0)}")
     print(f"  Coverage gaps    : {len(run.coverage_gaps())}")
     print(f"  Fleet pass rate  : {pr_str}")
+    unanswered = unanswered_checks(run, low_confidence_threshold)
+    if unanswered:
+        print(f"  No verdict       : {unanswered}")
     print(f"  Report           : {paths['html']}")
     print(f"  JSON / CSV       : {paths['json']}")
     if zero_scanned(run):

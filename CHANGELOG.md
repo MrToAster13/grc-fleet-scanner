@@ -5,6 +5,16 @@ latest tag go under **Unreleased**.
 
 ## [Unreleased]
 
+### Fixed
+- **A half-run scan no longer reads as a strong fleet.** The pass rate leaves out checks that
+  never ran, so a host with 50 passes and 50 `notchecked` results gave a 100% pass rate and
+  the headline "Fleet compliance is strong". One low-confidence host now caps the posture at
+  `moderate`, and the headline and the console summary say how many selected checks returned
+  no verdict. A scan below the 50% floor (`scan_error`) counts the same way. On such a run the
+  trend sentence says "Pass rate", not "Posture", since the rate can rise while the posture
+  falls. Lowering `low_confidence_threshold` hides the LOW badge but does not bring `strong`
+  back. A run with no low-confidence host reads as before (ELI-1656).
+
 ## [0.1.0] - 2026-11-17
 
 First tagged release. The live scan was validated against an Ubuntu 22.04 VM on 2026-11-17;
