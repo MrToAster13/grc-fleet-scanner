@@ -225,7 +225,7 @@ is where it is. Act on the gaps:
 | `no_credentials` | Ubuntu, no credential group matched its IP | Add/adjust a `credential_groups` entry |
 | `unreachable` | Expected reachable but SSH failed, or a host named by itself in a credential group shows no open SSH port | Check network/sshd/firewall/key |
 | `scanner_absent` | `oscap`/SSG content missing on host | Provision oscap + SSG on the target: run `grc-target-setup` there (see `grc-provision`), or the manual steps in [validation.md](validation.md) §1.1 (`libopenscap8` + a datastream from a ComplianceAsCode release) |
-| `unsupported_version` | No SSG CIS profile for that Ubuntu release | EOL/odd release: upgrade or accept gap |
+| `unsupported_version` | No SSG CIS level 1 or 2 profile for that Ubuntu release | EOL/odd release: upgrade or accept gap |
 | `host_key_mismatch` | **SSH host key ≠ pinned key** | **SECURITY: investigate** (MITM? re-provision?) before re-trusting |
 | `scan_error` | Scan errored, **or** completed with too little coverage to certify (below the hard floor) | Read the host's `oscap.stderr.txt` + `audit.log`; if "assessment incomplete", fix the scan account's sudo/privilege |
 | `discovered` | Shown as "Discovered, unprocessed". Only a `--dry-run` leaves a host here: it was found and classified as a candidate, and the dry run stopped before SSH. | Nothing; run without `--dry-run` to audit it |

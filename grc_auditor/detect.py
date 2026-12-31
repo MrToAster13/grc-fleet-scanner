@@ -12,7 +12,7 @@ Honoring the approved design, this stage never installs anything. It never
 writes ``host.status`` or ``host.detail`` either: it returns a Verdict that
 ``assess.assess_host`` records, so the report is honest about coverage:
   * sudo password required / oscap missing / SSG content missing -> SCANNER_ABSENT
-  * version (or its profile) has no SSG content -> UNSUPPORTED_VERSION
+  * no SSG CIS level 1 or 2 profile for the version -> UNSUPPORTED_VERSION
   * otherwise returns a ready ScanPlan
 It does record what it learned about the OS (``is_ubuntu``, ``ubuntu_version``).
 """
@@ -123,7 +123,7 @@ def detect(host: HostRecord, conn: RemoteHostProtocol,
     if ds_path is None:
         return Verdict(
             HostStatus.UNSUPPORTED_VERSION,
-            f"Ubuntu {version}: no SSG CIS profile available "
+            f"Ubuntu {version}: no SSG CIS profile available at level 1 or 2 "
             f"(supported: {', '.join(profiles.supported_versions())})",
         )
 

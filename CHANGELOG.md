@@ -23,6 +23,10 @@ latest tag go under **Unreleased**.
   anything.** On 26.04 it used to install content that has no CIS profile and then print
   "done". It also reads a `VERSION_ID` such as `22.04.3` as `22.04`, as the scanner does
   (ELI-1344).
+- **Ubuntu 18.04 is no longer listed as supported.** Its content has one `cis` profile and no
+  level 1 or 2 server profile, so no 18.04 host could be scanned: it ended
+  `unsupported_version`, or `scanner_absent` when the content was missing. It now ends
+  `unsupported_version` either way, and `grc-target-setup` refuses it (ELI-1344).
 
 ## [0.1.0] - 2026-11-17
 
