@@ -407,8 +407,8 @@ def executive_summary(run: RunRecord, drift: Drift, top: list, sev: dict,
     # produced no pass rate -- so distinguish them rather than always claiming
     # "first recorded run", which would misstate the audit history.
     delta = drift.fleet_delta
-    # The delta compares pass rates. When either run has missing checks, the rate
-    # and the posture can move in opposite directions, so name the rate.
+    # The delta compares pass rates. When either run has a low-confidence host, the
+    # rate and the posture can move in opposite directions, so name the rate.
     measure = ("Pass rate" if drift.prev_missing_checks
                or unanswered_checks(run, low_confidence_threshold) else "Posture")
     if delta is None:
