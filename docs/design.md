@@ -62,7 +62,7 @@ coverage is never mistaken for a clean result:
 | `no_credentials` | Ubuntu, no credential group matched its IP |
 | `unreachable` | Expected reachable but SSH failed |
 | `scanner_absent` | `oscap`/SSG content not present (never installed) |
-| `unsupported_version` | No SSG CIS level 1 or 2 profile for that Ubuntu release |
+| `unsupported_version` | No SSG CIS profile for that Ubuntu release |
 | `host_key_mismatch` | SSH host key ≠ pinned key: a **security finding** |
 | `scan_error` | Scan attempted but errored, or completed with too little coverage to certify (below the hard confidence floor) |
 

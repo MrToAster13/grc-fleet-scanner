@@ -320,15 +320,16 @@ ubuntu_release() {
 
 # ssg_release VER
 # Prints which ComplianceAsCode release to install for Ubuntu VER: `latest`, or
-# the tag of the last release that shipped VER's datastream. v0.1.78 removed
-# ssg-ubuntu2004-ds.xml. Dies for a version whose content has no CIS level 1 and
-# 2 server profile, because the scanner cannot scan it. profiles.py lists the
-# same versions; tests/test_profiles.py fails when the two differ.
+# for 20.04 the last release that has its datastream, since v0.1.78 removed it.
+# 18.04 is not pinned: the latest release has no datastream for it, so the
+# install step below stops there. Dies for a version profiles.py does not list,
+# because the scanner cannot scan it; tests/test_profiles.py fails when the two
+# lists differ.
 ssg_release() {
     case "$1" in
-        20.04)       echo v0.1.77 ;;
-        22.04|24.04) echo latest ;;
-        *) die "Ubuntu $1 is not supported: SCAP Security Guide has no CIS level 1 and 2 server profiles for it. Supported: 20.04, 22.04, 24.04." ;;
+        20.04)             echo v0.1.77 ;;
+        18.04|22.04|24.04) echo latest ;;
+        *) die "Ubuntu $1 is not supported: SCAP Security Guide has no CIS level 1 and 2 server profiles for it." ;;
     esac
 }
 

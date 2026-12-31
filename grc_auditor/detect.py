@@ -123,7 +123,7 @@ def detect(host: HostRecord, conn: RemoteHostProtocol,
     if ds_path is None:
         return Verdict(
             HostStatus.UNSUPPORTED_VERSION,
-            f"Ubuntu {version}: no SSG CIS profile available at level 1 or 2 "
+            f"Ubuntu {version}: no SSG CIS profile available "
             f"(supported: {', '.join(profiles.supported_versions())})",
         )
 

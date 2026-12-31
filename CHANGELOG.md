@@ -14,15 +14,14 @@ latest tag go under **Unreleased**.
   trend sentence says "Pass rate", not "Posture", since the rate can rise while the posture
   falls. Lowering `low_confidence_threshold` hides the LOW badge but does not bring `strong`
   back. A run with no low-confidence host reads as before (ELI-1656).
-- **`grc-target-setup` installs CIS content on Ubuntu 20.04 again.** It always took the latest
+- **`grc-target-setup` installs CIS content on Ubuntu 20.04.** It always took the latest
   ComplianceAsCode release, and releases after v0.1.77 have no 20.04 datastream, so it stopped
   with "release has no ssg-ubuntu2004-ds.xml". On 20.04 it now installs v0.1.77, checked
   against that release's sha512, and says those checks get no more updates (ELI-1344).
-- **Ubuntu 18.04 is no longer listed as supported.** Its content has one `cis` profile and no
-  level 1 or 2 server profile, so no 18.04 host could be scanned: it ended
-  `unsupported_version`, or `scanner_absent` when the content was missing. It now ends
-  `unsupported_version` either way, and `grc-target-setup` refuses a release the scanner
-  cannot scan before it installs anything (ELI-1344).
+- **`grc-target-setup` refuses an Ubuntu release the scanner does not list before it installs
+  anything.** On 26.04 it used to install content that has no CIS profile and then print
+  "done". It also reads a `VERSION_ID` such as `22.04.3` as `22.04`, as the scanner does
+  (ELI-1344).
 
 ## [0.1.0] - 2026-11-17
 

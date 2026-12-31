@@ -295,7 +295,7 @@ Run a fresh audit after each change and check the host's status in `report.html`
       `scanner_absent` both times (and the tool must **not** install anything). Restore with
       `sudo apt install -y libopenscap8` or by moving the datastream back.
 - [ ] **`unsupported_version`**: test on a release the tool has no datastream mapping for
-      (anything other than Ubuntu 20.04 / 22.04 / 24.04). Host should be
+      (anything other than Ubuntu 18.04 / 20.04 / 22.04 / 24.04). Host should be
       `unsupported_version`, not a mis-scan. *(Pointing `ssg_dir` at an empty dir does **not**
       test this: the version is still supported, so missing content reports as `scanner_absent`
       above; `unsupported_version` fires only when no datastream is mapped for the version, or
