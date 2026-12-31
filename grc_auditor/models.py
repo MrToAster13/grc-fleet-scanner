@@ -51,7 +51,7 @@ class HostStatus(str, Enum):
     NO_CREDENTIALS = "no_credentials"            # Ubuntu, alive, no cred group matched
     UNREACHABLE = "unreachable"                   # expected reachable but SSH failed
     SCANNER_ABSENT = "scanner_absent"            # reachable Ubuntu, oscap/SSG missing
-    UNSUPPORTED_VERSION = "unsupported_version"  # no SSG profile for this Ubuntu version
+    UNSUPPORTED_VERSION = "unsupported_version"  # no SSG CIS level 1 or 2 profile for it
     HOST_KEY_MISMATCH = "host_key_mismatch"      # SSH host key != pinned key (security finding)
     SCANNED = "scanned"                           # audited successfully
     SCAN_ERROR = "scan_error"                     # scan attempted but errored

@@ -55,6 +55,18 @@ def test_detect_unsupported_version():
                     HostStatus.UNSUPPORTED_VERSION, "Ubuntu 19.10: no SSG CIS profile available")
 
 
+def test_detect_1804_says_which_profile_levels_are_missing():
+    # SSG's 18.04 content does have a CIS profile, but no level 1 or 2 one, so
+    # the detail must not claim there is no CIS profile at all.
+    conn = FakeRemoteHost(responses=[
+        ("os-release", CommandResult(0, 'ID=ubuntu\nVERSION_ID="18.04"\n', "")),
+    ])
+    host = _host()
+    _assert_verdict(detect(host, conn, _cfg()), host, HostStatus.UNSUPPORTED_VERSION,
+                    "Ubuntu 18.04: no SSG CIS profile available at level 1 or 2 "
+                    "(supported: 20.04, 22.04, 24.04)")
+
+
 def test_detect_os_release_without_id_is_scan_error_not_non_ubuntu():
     # os-release readable but carrying no ID= field (empty / garbled / truncated)
     # is an INCONCLUSIVE read, not positive evidence of a non-Ubuntu host. It must

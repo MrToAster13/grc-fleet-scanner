@@ -82,7 +82,7 @@ only reflects the checks that actually ran is flagged **low confidence**.
 ## Features
 
 - Active network discovery (nmap) with cautious defaults and large-scope chunking
-- Authenticated CIS scanning via OpenSCAP + the SCAP Security Guide (Ubuntu 18.04 to 24.04)
+- Authenticated CIS scanning via OpenSCAP + the SCAP Security Guide (Ubuntu 20.04, 22.04 and 24.04)
 - Strict SSH host-key verification, agent-based keys + sudo
 - HTML dashboard: executive summary, coverage map, severity breakdown, fleet trend,
   and assessment-confidence flags
@@ -100,7 +100,7 @@ only reflects the checks that actually ran is flagged **low confidence**.
 `git`, and SSH access to the targets. `nmap` is installed for you by
 `grc-setup` (or on demand at the start of the first run).
 
-**Target hosts** (to be deep-scanned): **Ubuntu** (18.04/20.04/22.04/24.04) with `oscap` +
+**Target hosts** (to be deep-scanned): **Ubuntu** (20.04/22.04/24.04) with `oscap` +
 the matching SCAP Security Guide datastream, and an SSH account with **passwordless sudo**
 (CIS reads root-only files). Hosts without `oscap` are reported `scanner_absent`: the tool
 never installs anything on a host under audit.
