@@ -83,6 +83,7 @@ sudo apt install -y unzip curl
 cd /tmp
 LATEST=$(curl -fsSL https://api.github.com/repos/ComplianceAsCode/content/releases/latest \
          | grep -oP '"tag_name":\s*"\K[^"]+')
+# On Ubuntu 20.04 set LATEST=v0.1.77 instead: no later release has 20.04 content.
 curl -fsSL -o ssg.zip \
   "https://github.com/ComplianceAsCode/content/releases/download/${LATEST}/scap-security-guide-${LATEST#v}.zip"
 # Verify the archive against the sha512 file the release publishes, as grc-target-setup does.

@@ -311,6 +311,28 @@ upsert_key_line() {
     printf '%s\n' "$2"
 }
 
+# ubuntu_release VERSION_ID
+# Prints VERSION_ID as MAJOR.MINOR (22.04.3 -> 22.04), the way the scanner
+# reads it (profiles.py normalize_version).
+ubuntu_release() {
+    cut -d. -f1,2 <<<"$1"
+}
+
+# ssg_release VER
+# Prints which ComplianceAsCode release to install for Ubuntu VER: `latest`, or
+# for 20.04 the last release that has its datastream, since v0.1.78 removed it.
+# 18.04 is not pinned: the latest release has no datastream for it, so the
+# install step below stops there. Dies for a version profiles.py does not list,
+# because the scanner cannot scan it; tests/test_profiles.py fails when the two
+# lists differ.
+ssg_release() {
+    case "$1" in
+        20.04)             echo v0.1.77 ;;
+        18.04|22.04|24.04) echo latest ;;
+        *) die "Ubuntu $1 is not supported: SCAP Security Guide has no CIS level 1 and 2 server profiles for it." ;;
+    esac
+}
+
 # print_oscap_version
 # Prints the first line of `oscap --version`. sed reads the whole output, so
 # oscap never gets SIGPIPE: 22.04's oscap prints a long capability list, and
@@ -361,9 +383,10 @@ fi
 if [ "${ID:-}" != "ubuntu" ] && [ "$FORCE" -ne 1 ]; then
     die "this host is ID='${ID:-unknown}', not ubuntu. grc-fleet-scanner only audits Ubuntu targets. Use --force only if you know what you're doing."
 fi
-VER="${VERSION_ID:-}"
+VER="$(ubuntu_release "${VERSION_ID:-}")"
 [ -n "$VER" ] || die "no VERSION_ID in /etc/os-release -- cannot pick the SSG datastream."
 SSG_FILE="ssg-ubuntu${VER//./}-ds.xml"   # 22.04 -> ssg-ubuntu2204-ds.xml
+RELEASE="$(ssg_release "$VER")" || exit 1   # before anything is installed
 echo "grc-target-setup: Ubuntu $VER detected; target datastream = $SSG_FILE"
 
 # --- 1. install oscap ------------------------------------------------------ #
@@ -392,26 +415,30 @@ else
     command -v unzip >/dev/null 2>&1 || $SUDO apt-get install -y unzip
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
-    echo "resolving latest ComplianceAsCode release ..."
-    LATEST="$(curl -fsSL https://api.github.com/repos/ComplianceAsCode/content/releases/latest \
-              | grep -oP '"tag_name":\s*"\K[^"]+' || true)"
-    [ -n "$LATEST" ] || die "could not resolve the latest release (network/proxy?). Install $SSG_FILE into $SSG_DIR manually."
-    ASSET="scap-security-guide-${LATEST#v}.zip"
-    echo "downloading scap-security-guide $LATEST ..."
+    if [ "$RELEASE" = latest ]; then
+        echo "resolving latest ComplianceAsCode release ..."
+        RELEASE="$(curl -fsSL https://api.github.com/repos/ComplianceAsCode/content/releases/latest \
+                  | grep -oP '"tag_name":\s*"\K[^"]+' || true)"
+        [ -n "$RELEASE" ] || die "could not resolve the latest release (network/proxy?). Install $SSG_FILE into $SSG_DIR manually."
+    else
+        echo "NOTE: $RELEASE is the last release with Ubuntu $VER content, so its checks get no more updates."
+    fi
+    ASSET="scap-security-guide-${RELEASE#v}.zip"
+    echo "downloading scap-security-guide $RELEASE ..."
     curl -fsSL -o "$tmp/$ASSET" \
-        "https://github.com/ComplianceAsCode/content/releases/download/${LATEST}/${ASSET}" \
-        || die "download failed for release $LATEST."
+        "https://github.com/ComplianceAsCode/content/releases/download/${RELEASE}/${ASSET}" \
+        || die "download failed for release $RELEASE."
     # ComplianceAsCode publishes a matching <asset>.sha512 file on every
-    # release (verified against v0.1.78 through v0.1.82; no GPG signature
+    # release (verified against v0.1.77 through v0.1.83; no GPG signature
     # exists for this asset). Refuse to unzip anything that doesn't match it.
     echo "downloading published checksum for $ASSET ..."
     curl -fsSL -o "$tmp/$ASSET.sha512" \
-        "https://github.com/ComplianceAsCode/content/releases/download/${LATEST}/${ASSET}.sha512" \
-        || die "checksum download failed for release $LATEST -- refusing to install unverified content."
+        "https://github.com/ComplianceAsCode/content/releases/download/${RELEASE}/${ASSET}.sha512" \
+        || die "checksum download failed for release $RELEASE -- refusing to install unverified content."
     verify_sha512sum "$tmp/$ASSET" "$tmp/$ASSET.sha512"
     unzip -oq "$tmp/$ASSET" -d "$tmp" || die "could not unzip the SSG archive."
     found="$(find "$tmp" -name "$SSG_FILE" | head -1 || true)"
-    [ -n "$found" ] || die "release $LATEST has no $SSG_FILE -- Ubuntu $VER may be unsupported by this SSG release."
+    [ -n "$found" ] || die "release $RELEASE has no $SSG_FILE -- Ubuntu $VER may be unsupported by this SSG release."
     $SUDO mkdir -p "$SSG_DIR"
     $SUDO cp "$found" "$SSG_DIR/"
     echo "installed $SSG_DIR/$SSG_FILE"

@@ -16,10 +16,12 @@ DEFAULT_SSG_DIR = "/usr/share/xml/scap/ssg/content"
 
 # Ubuntu VERSION_ID -> SSG datastream filename.
 #
-# Filenames verified against current scap-security-guide releases: the Ubuntu
-# content ships one combined datastream per LTS, named ``ssg-ubuntu<NNNN>-ds.xml``
-# where ``<NNNN>`` is the release with the dot removed (e.g. 22.04 -> 2204).
-# These are the four LTS releases that carry an upstream CIS profile.
+# Filenames verified against scap-security-guide v0.1.77, the last release with
+# all four: the Ubuntu content ships one combined datastream per LTS, named
+# ``ssg-ubuntu<NNNN>-ds.xml`` where ``<NNNN>`` is the release with the dot removed
+# (e.g. 22.04 -> 2204). These are the four LTS releases that carry an upstream
+# CIS profile. Later releases have only the 22.04 and 24.04 files of the four, so
+# grc-target-setup installs v0.1.77 on 20.04.
 _DATASTREAM_BY_VERSION: dict[str, str] = {
     "18.04": "ssg-ubuntu1804-ds.xml",
     "20.04": "ssg-ubuntu2004-ds.xml",

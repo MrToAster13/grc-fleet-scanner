@@ -105,6 +105,10 @@ the matching SCAP Security Guide datastream, and an SSH account with **passwordl
 (CIS reads root-only files). Hosts without `oscap` are reported `scanner_absent`: the tool
 never installs anything on a host under audit.
 
+Ubuntu 20.04 left standard support in May 2025, and SCAP Security Guide v0.1.77 is the last
+release with content for it. `grc-target-setup` installs v0.1.77 on a 20.04 host, so the checks
+there get no more upstream updates. The live validation above ran on 22.04 only.
+
 ## Install (run host)
 
 Works on Debian, Ubuntu, Kali, and WSL2. Two commands, no root:
