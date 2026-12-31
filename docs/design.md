@@ -109,8 +109,9 @@ Why these numbers:
   below the 50% hard floor counts too, although its host ends `scan_error`: otherwise a host
   with 49% of its checks run would leave a better posture than one with 50%. The headline of
   any run with such a host ends with how many of its selected checks returned no verdict. The
-  console summary prints the same count under the pass rate, and the trend sentence names the
-  pass rate, not the posture, because the two can move in opposite directions.
+  console summary prints the same count under the pass rate. When this run or its baseline has
+  such a host, or the baseline predates the stored coverage counts, the trend sentence names
+  the pass rate, not the posture, because the two can move in opposite directions.
 - **Weak stays weak.** Missing hosts can only hide more failures, so low coverage never
   softens a weak verdict into `incomplete`.
 

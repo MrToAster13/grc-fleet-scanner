@@ -259,9 +259,8 @@ def test_half_run_scan_is_capped_at_moderate_and_says_how_many_checks_are_missin
     assert run.fleet_pass_rate() == 100.0
     assert posture.fleet_posture(run) == posture.Posture(
         "moderate",
-        "Checks that ran score well, but posture is capped at moderate until "
-        "the rest return a verdict. 50 of 100 selected checks on 1 host "
-        "returned no verdict.")
+        "Scanned hosts score well, but missing checks cap the posture at "
+        "moderate. 50 of 100 selected checks on 1 host returned no verdict.")
 
 
 def test_one_half_run_host_caps_an_otherwise_clean_fleet():
@@ -285,6 +284,20 @@ def test_a_scan_below_the_hard_floor_caps_the_fleet_like_one_just_above_it():
     assert alone == posture.Posture(
         "no-data",
         NOTHING_SCANNED + " 51 of 100 selected checks on 1 host returned no verdict.")
+
+
+def test_capped_headline_is_true_when_a_scan_below_the_floor_mostly_failed():
+    # Every check that ran on the last host failed, so 810 of the 949 checks
+    # that ran passed (85.4%). Only the scanned hosts are at 90%.
+    worse = _partial(passed=0, failed=49, not_checked=51)
+    worse.status = scan_verdict(worse.scan).status
+    assert worse.status is HostStatus.SCAN_ERROR
+    run = _run([_scanned("10.0.2.%d" % i, 90, 10) for i in range(9)] + [worse])
+    assert run.fleet_pass_rate() == 90.0
+    assert posture.fleet_posture(run) == posture.Posture(
+        "moderate",
+        "Scanned hosts score well, but missing checks cap the posture at "
+        "moderate. 51 of 100 selected checks on 1 host returned no verdict.")
 
 
 def test_missing_checks_are_summed_over_low_confidence_hosts_only():

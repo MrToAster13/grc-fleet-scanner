@@ -160,6 +160,10 @@ class Drift:
     # sentence can say which, rather than reporting both as a flat absence of
     # trend. See docs/design.md "Drift baselines and scope".
     scope_changed: bool = False
+    # True when the baseline had a low-confidence host, or its rows predate the
+    # coverage columns and can't say. The posture may then have moved against
+    # the pass rate.
+    prev_missing_checks: bool = False
 
     @property
     def fleet_delta(self) -> Optional[float]:
@@ -168,7 +172,8 @@ class Drift:
         return round(self.curr_pass_rate - self.prev_pass_rate, 1)
 
 
-def compute_drift(run: RunRecord, store: Store) -> Drift:
+def compute_drift(run: RunRecord, store: Store,
+                  low_confidence_threshold: float = LOW_CONFIDENCE_THRESHOLD) -> Drift:
     """Drift vs. the run's baseline, the most recent comparable prior run.
 
     ``history.RunHistory.baseline`` picks it: finished, not a dry run, and the
@@ -199,6 +204,9 @@ def compute_drift(run: RunRecord, store: Store) -> Drift:
         curr_pass_rate=run.fleet_pass_rate(),
         per_host=per_host,
         scope_changed=False,
+        prev_missing_checks=(
+            unanswered_checks(prev, low_confidence_threshold) is not None
+            or any(h.scan and h.scan.total_outcomes is None for h in prev.hosts)),
     )
 
 
@@ -399,10 +407,10 @@ def executive_summary(run: RunRecord, drift: Drift, top: list, sev: dict,
     # produced no pass rate -- so distinguish them rather than always claiming
     # "first recorded run", which would misstate the audit history.
     delta = drift.fleet_delta
-    # The delta compares pass rates. When checks are missing the rate can rise
-    # while the posture falls, so the sentence names the rate.
-    measure = ("Pass rate" if unanswered_checks(run, low_confidence_threshold)
-               else "Posture")
+    # The delta compares pass rates. When either run has missing checks, the rate
+    # and the posture can move in opposite directions, so name the rate.
+    measure = ("Pass rate" if drift.prev_missing_checks
+               or unanswered_checks(run, low_confidence_threshold) else "Posture")
     if delta is None:
         if drift.prev_run_id is None and drift.scope_changed:
             trend = ("No comparable prior run: an earlier run exists but "
@@ -502,7 +510,7 @@ def write_reports(run: RunRecord, store: Store, run_dir: str,
                   ) -> dict[str, str]:
     """Render all report artifacts into run_dir. Returns {kind: path}."""
     os.makedirs(run_dir, exist_ok=True)
-    drift = compute_drift(run, store)
+    drift = compute_drift(run, store, low_confidence_threshold)
     summary = _summary(run, drift)
     top = top_failing_controls(run)
     severity = controls_by_severity(run)

@@ -628,6 +628,71 @@ def test_trend_names_the_pass_rate_when_checks_are_missing():
         "Posture improved 8.0 points versus the prior run.")
 
 
+def _trend_after(tmp_path, prior_hosts, threshold=90.0, forget_coverage=False):
+    """The report's trend sentence for a complete run at 92.0% that follows a
+    run of ``prior_hosts``, read back through a real store."""
+    store = Store(str(tmp_path))
+    try:
+        store.save_run(_run("20260601T000000Z", "2026-06-01T00:00:00+00:00",
+                            prior_hosts))
+        if forget_coverage:       # as in a row written before the column existed
+            store._conn.execute("UPDATE hosts SET not_checked=NULL, other=NULL")
+            store._conn.commit()
+        run = _run("20260627T000000Z", "2026-06-27T00:00:00+00:00",
+                   [_scanned_host("192.0.2.21", 92, 8, 92.0)])
+        store.save_run(run)
+        paths = write_reports(run, store, os.path.join(str(tmp_path), "runs", run.run_id),
+                              low_confidence_threshold=threshold)
+        es = json.loads(open(paths["json"], encoding="utf-8").read())["executive_summary"]
+    finally:
+        store.close()
+    assert es["posture"] == "strong"
+    return es["trend"]
+
+
+def _partial_host(ip, passed, not_checked, status=HostStatus.SCANNED):
+    host = _scanned_host(ip, passed, 0, 100.0)
+    host.scan.not_checked = not_checked
+    host.status = status
+    return host
+
+
+def test_trend_names_the_pass_rate_after_a_half_run_scan(tmp_path):
+    # Posture rose from moderate to strong while the rate fell 100 -> 92.
+    assert _trend_after(tmp_path, [_partial_host("192.0.2.21", 50, 50)]) == (
+        "Pass rate regressed 8.0 points versus the prior run.")
+
+
+def test_trend_names_the_pass_rate_after_a_scan_below_the_floor(tmp_path):
+    # The prior run was capped by a host that ended scan_error at 49%.
+    prior = [_scanned_host("192.0.2.%d" % i, 100, 0, 100.0) for i in range(30, 49)]
+    prior.append(_partial_host("192.0.2.21", 49, 51, HostStatus.SCAN_ERROR))
+    assert _trend_after(tmp_path, prior) == (
+        "Pass rate regressed 8.0 points versus the prior run.")
+
+
+def test_trend_names_the_pass_rate_when_the_prior_threshold_was_missed(tmp_path):
+    assert _trend_after(tmp_path / "strict", [_partial_host("192.0.2.21", 95, 5)],
+                        threshold=97.0) == (
+        "Pass rate regressed 8.0 points versus the prior run.")
+    assert _trend_after(tmp_path / "default", [_partial_host("192.0.2.21", 95, 5)]) == (
+        "Posture regressed 8.0 points versus the prior run.")
+
+
+def test_trend_names_the_pass_rate_when_prior_coverage_is_unknown(tmp_path):
+    # An old row can't say whether checks were missing, so the sentence claims
+    # only what the stored counts show.
+    prior = [_scanned_host("192.0.2.21", 100, 0, 100.0)]
+    assert _trend_after(tmp_path, prior, forget_coverage=True) == (
+        "Pass rate regressed 8.0 points versus the prior run.")
+
+
+def test_trend_between_two_complete_runs_is_unchanged(tmp_path):
+    prior = [_scanned_host("192.0.2.21", 100, 0, 100.0)]
+    assert _trend_after(tmp_path, prior) == (
+        "Posture regressed 8.0 points versus the prior run.")
+
+
 def test_a_host_flagged_low_never_sits_under_a_strong_headline(tmp_path):
     # 95% confidence is LOW under a 97% threshold. The callout says not to trust
     # the score, so the posture beside it must not say strong.
